@@ -1,0 +1,30 @@
+{
+  "name": "connectspace-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-mysql-session": "^3.0.3",
+    "express-session": "^1.18.1",
+    "file-type": "^22.3.0",
+    "multer": "^2.0.2",
+    "mysql2": "^3.24.6"
+  },
+  "overrides": {
+    "mysql2": "$mysql2",
+    "nodemon": {
+      "minimatch": "^11.0.1"
+    }
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

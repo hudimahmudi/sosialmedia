@@ -1,0 +1,10 @@
+# Dependensi dan hasil build dibuat ulang dengan npm install dan npm run build.
+node_modules/
+dist/
+
+# File lingkungan memuat rahasia lokal dan tidak boleh masuk version control.
+.env
+**/.env
+
+# Foto pengguna dihasilkan saat aplikasi berjalan dan tidak dibagikan ke Git.
+backend/uploads/
