@@ -182,15 +182,17 @@ app.get("/api/users/:id/profile", requireAuth, async (req, res, next) => {
       `SELECT p.id, p.user_id AS userId, p.content, p.image, p.location, p.created_at AS createdAt,
         u.name, u.avatar, COUNT(DISTINCT l.id) AS likeCount,
         MAX(CASE WHEN l.user_id = ? THEN 1 ELSE 0 END) AS likedByMe,
+        MAX(CASE WHEN s.user_id = ? THEN 1 ELSE 0 END) AS savedByMe,
         COUNT(DISTINCT c.id) AS commentCount
        FROM posts p
        JOIN users u ON u.id = p.user_id
        LEFT JOIN likes l ON l.post_id = p.id
+       LEFT JOIN saved_posts s ON s.post_id = p.id
        LEFT JOIN comments c ON c.post_id = p.id
        WHERE p.user_id = ?
        GROUP BY p.id, u.id
        ORDER BY p.created_at DESC`,
-      [req.session.user.id, req.params.id]
+      [req.session.user.id, req.session.user.id, req.params.id]
     );
     const [comments] = await db.execute(
       `SELECT c.id, c.post_id AS postId, c.parent_comment_id AS parentCommentId,
@@ -220,6 +222,7 @@ app.get("/api/users/:id/profile", requireAuth, async (req, res, next) => {
         likeCount: Number(post.likeCount),
         commentCount: Number(post.commentCount),
         likedByMe: Boolean(post.likedByMe),
+        savedByMe: Boolean(post.savedByMe),
         comments: commentGroups.get(String(post.id)) || []
       }))
     });
@@ -235,14 +238,16 @@ app.get("/api/posts", requireAuth, async (req, res, next) => {
       `SELECT p.id, p.user_id AS userId, p.content, p.image, p.location, p.created_at AS createdAt,
         u.name, u.avatar, COUNT(DISTINCT l.id) AS likeCount,
         MAX(CASE WHEN l.user_id = ? THEN 1 ELSE 0 END) AS likedByMe,
+        MAX(CASE WHEN s.user_id = ? THEN 1 ELSE 0 END) AS savedByMe,
         COUNT(DISTINCT c.id) AS commentCount
        FROM posts p
        JOIN users u ON u.id = p.user_id
        LEFT JOIN likes l ON l.post_id = p.id
+       LEFT JOIN saved_posts s ON s.post_id = p.id
        LEFT JOIN comments c ON c.post_id = p.id
        GROUP BY p.id, u.id
        ORDER BY p.created_at DESC`,
-      [req.session.user.id]
+      [req.session.user.id, req.session.user.id]
     );
     const [comments] = await db.execute(
       `SELECT c.id, c.post_id AS postId, c.parent_comment_id AS parentCommentId,
@@ -266,9 +271,104 @@ app.get("/api/posts", requireAuth, async (req, res, next) => {
         likeCount: Number(post.likeCount),
         commentCount: Number(post.commentCount),
         likedByMe: Boolean(post.likedByMe),
+        savedByMe: Boolean(post.savedByMe),
         comments: commentGroups.get(String(post.id)) || []
       }))
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Mengambil post yang disimpan pengguna, dengan status like dan komentar terbaru.
+app.get("/api/saved-posts", requireAuth, async (req, res, next) => {
+  try {
+    const [posts] = await db.execute(
+      `SELECT p.id, p.user_id AS userId, p.content, p.image, p.location, p.created_at AS createdAt,
+        u.name, u.avatar, COUNT(DISTINCT l.id) AS likeCount,
+        MAX(CASE WHEN l.user_id = ? THEN 1 ELSE 0 END) AS likedByMe,
+        1 AS savedByMe, COUNT(DISTINCT c.id) AS commentCount
+       FROM saved_posts s
+       JOIN posts p ON p.id = s.post_id
+       JOIN users u ON u.id = p.user_id
+       LEFT JOIN likes l ON l.post_id = p.id
+       LEFT JOIN comments c ON c.post_id = p.id
+       WHERE s.user_id = ?
+       GROUP BY p.id, u.id
+       ORDER BY MAX(s.created_at) DESC`,
+      [req.session.user.id, req.session.user.id]
+    );
+    const [comments] = await db.execute(
+      `SELECT c.id, c.post_id AS postId, c.parent_comment_id AS parentCommentId,
+        c.${commentColumn} AS content, c.image, c.location, c.created_at AS createdAt,
+        u.id AS userId, u.name, u.avatar,
+        (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.id) AS likeCount,
+        EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id = c.id AND cl.user_id = ?) AS likedByMe
+       FROM comments c JOIN users u ON u.id = c.user_id
+       JOIN saved_posts s ON s.post_id = c.post_id
+       WHERE s.user_id = ?
+       ORDER BY c.created_at ASC`,
+      [req.session.user.id, req.session.user.id]
+    );
+    const commentGroups = new Map();
+    for (const comment of comments) {
+      const current = commentGroups.get(String(comment.postId)) || [];
+      current.push(comment);
+      commentGroups.set(String(comment.postId), current);
+    }
+    res.set("Cache-Control", "no-store");
+    res.json({
+      posts: posts.map((post) => ({
+        ...post,
+        likeCount: Number(post.likeCount),
+        commentCount: Number(post.commentCount),
+        likedByMe: Boolean(post.likedByMe),
+        savedByMe: true,
+        comments: commentGroups.get(String(post.id)) || []
+      }))
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Mengambil notifikasi terbaru serta jumlah notifikasi yang belum dibaca.
+app.get("/api/notifications", requireAuth, async (req, res, next) => {
+  try {
+    const [notifications] = await db.execute(
+      `SELECT n.id, n.type, n.post_id AS postId, n.read_at AS readAt,
+        n.created_at AS createdAt, u.id AS actorId, u.name AS actorName,
+        u.avatar AS actorAvatar, p.content AS postContent
+       FROM notifications n
+       JOIN users u ON u.id = n.actor_id
+       JOIN posts p ON p.id = n.post_id
+       WHERE n.user_id = ?
+       ORDER BY n.created_at DESC
+       LIMIT 30`,
+      [req.session.user.id]
+    );
+    const [counts] = await db.execute(
+      "SELECT COUNT(*) AS unreadCount FROM notifications WHERE user_id = ? AND read_at IS NULL",
+      [req.session.user.id]
+    );
+    res.set("Cache-Control", "no-store");
+    res.json({
+      notifications: notifications.map((item) => ({ ...item, read: item.readAt !== null })),
+      unreadCount: Number(counts[0].unreadCount)
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Menandai notifikasi yang belum dibaca sebagai sudah dibaca.
+app.post("/api/notifications/read", requireAuth, requireCsrf, async (req, res, next) => {
+  try {
+    await db.execute(
+      "UPDATE notifications SET read_at = CURRENT_TIMESTAMP WHERE user_id = ? AND read_at IS NULL",
+      [req.session.user.id]
+    );
+    res.json({ message: "Notifikasi ditandai sudah dibaca." });
   } catch (error) {
     next(error);
   }
@@ -371,7 +471,7 @@ app.delete("/api/posts/:id", requireAuth, requireCsrf, async (req, res, next) =>
 // Mengubah like menjadi aktif atau nonaktif dengan constraint unik di database.
 app.post("/api/posts/:id/like", requireAuth, requireCsrf, async (req, res, next) => {
   try {
-    const [posts] = await db.execute("SELECT id FROM posts WHERE id = ?", [req.params.id]);
+    const [posts] = await db.execute("SELECT id, user_id AS userId FROM posts WHERE id = ?", [req.params.id]);
     if (!posts.length) return res.status(404).json({ message: "Post tidak ditemukan." });
     const [existing] = await db.execute(
       "SELECT id FROM likes WHERE user_id = ? AND post_id = ?",
@@ -383,10 +483,41 @@ app.post("/api/posts/:id/like", requireAuth, requireCsrf, async (req, res, next)
       ]);
       return res.json({ liked: false });
     }
-    await db.execute("INSERT IGNORE INTO likes (user_id, post_id) VALUES (?, ?)", [
+    const [result] = await db.execute("INSERT IGNORE INTO likes (user_id, post_id) VALUES (?, ?)", [
       req.session.user.id, req.params.id
     ]);
+    if (result.affectedRows && String(posts[0].userId) !== String(req.session.user.id)) {
+      await db.execute(
+        "INSERT INTO notifications (user_id, actor_id, post_id, type) VALUES (?, ?, ?, 'like')",
+        [posts[0].userId, req.session.user.id, req.params.id]
+      );
+    }
     res.json({ liked: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Menyimpan atau menghapus post dari koleksi pribadi pengguna.
+app.post("/api/posts/:id/save", requireAuth, requireCsrf, async (req, res, next) => {
+  try {
+    const [existing] = await db.execute(
+      "SELECT id FROM saved_posts WHERE user_id = ? AND post_id = ?",
+      [req.session.user.id, req.params.id]
+    );
+    if (existing.length) {
+      await db.execute("DELETE FROM saved_posts WHERE user_id = ? AND post_id = ?", [
+        req.session.user.id, req.params.id
+      ]);
+      return res.json({ saved: false });
+    }
+
+    const [posts] = await db.execute("SELECT id FROM posts WHERE id = ?", [req.params.id]);
+    if (!posts.length) return res.status(404).json({ message: "Post tidak ditemukan." });
+    await db.execute("INSERT IGNORE INTO saved_posts (user_id, post_id) VALUES (?, ?)", [
+      req.session.user.id, req.params.id
+    ]);
+    res.json({ saved: true });
   } catch (error) {
     next(error);
   }
@@ -416,7 +547,7 @@ app.post("/api/posts/:id/comments", requireAuth, requireCsrf, imageUpload.single
     if (!content && !savedImage) {
       return res.status(400).json({ message: "Komentar harus berisi teks atau gambar." });
     }
-    const [posts] = await db.execute("SELECT id FROM posts WHERE id = ?", [req.params.id]);
+    const [posts] = await db.execute("SELECT id, user_id AS userId FROM posts WHERE id = ?", [req.params.id]);
     if (!posts.length) {
       await removeImage(req.file ? savedImage : null);
       return res.status(404).json({ message: "Post tidak ditemukan." });
@@ -435,6 +566,12 @@ app.post("/api/posts/:id/comments", requireAuth, requireCsrf, imageUpload.single
       `INSERT INTO comments (post_id, user_id, parent_comment_id, ${commentColumn}, image, location) VALUES (?, ?, ?, ?, ?, ?)`,
       [req.params.id, req.session.user.id, rawParentId || null, content || null, savedImage, location]
     );
+    if (String(posts[0].userId) !== String(req.session.user.id)) {
+      await db.execute(
+        "INSERT INTO notifications (user_id, actor_id, post_id, type) VALUES (?, ?, ?, 'comment')",
+        [posts[0].userId, req.session.user.id, req.params.id]
+      );
+    }
     res.status(201).json({ message: "Komentar berhasil dikirim." });
   } catch (error) {
     await removeImage(req.file ? savedImage : null);
@@ -621,6 +758,35 @@ db.getConnection()
         UNIQUE KEY uq_comment_likes_user_comment (user_id, comment_id),
         CONSTRAINT fk_comment_likes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
         CONSTRAINT fk_comment_likes_comment FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB`
+    );
+    await db.query(
+      `CREATE TABLE IF NOT EXISTS saved_posts (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        user_id BIGINT UNSIGNED NOT NULL,
+        post_id BIGINT UNSIGNED NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_saved_posts_user_post (user_id, post_id),
+        KEY idx_saved_posts_user_created (user_id, created_at),
+        CONSTRAINT fk_saved_posts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        CONSTRAINT fk_saved_posts_post FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB`
+    );
+    await db.query(
+      `CREATE TABLE IF NOT EXISTS notifications (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        user_id BIGINT UNSIGNED NOT NULL,
+        actor_id BIGINT UNSIGNED NOT NULL,
+        post_id BIGINT UNSIGNED NOT NULL,
+        type ENUM('like', 'comment') NOT NULL,
+        read_at TIMESTAMP NULL DEFAULT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY idx_notifications_user_created (user_id, created_at),
+        CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        CONSTRAINT fk_notifications_actor FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE CASCADE,
+        CONSTRAINT fk_notifications_post FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
       ) ENGINE=InnoDB`
     );
     app.listen(port, () => console.log(`ConnectSpace API berjalan di http://localhost:${port}`));

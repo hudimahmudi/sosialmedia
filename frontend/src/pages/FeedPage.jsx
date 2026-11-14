@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ImagePlus, MessageCircle, Sparkles } from "lucide-react";
+import { Bookmark, ImagePlus, MessageCircle } from "lucide-react";
 import Avatar from "../components/Avatar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import LocationPicker from "../components/LocationPicker.jsx";
@@ -7,7 +7,7 @@ import PostCard from "../components/PostCard.jsx";
 import { api } from "../lib/api.js";
 
 // Mengelola pembuatan post dan interaksi feed dengan API.
-export default function FeedPage({ user, onNotice, onViewProfile }) {
+export default function FeedPage({ user, savedOnly = false, onNotice, onViewProfile }) {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [content, setContent] = useState("");
@@ -21,7 +21,7 @@ export default function FeedPage({ user, onNotice, onViewProfile }) {
   // Memuat post terbaru beserta status like dan komentar.
   async function loadPosts() {
     try {
-      const result = await api("/posts");
+      const result = await api(savedOnly ? "/saved-posts" : "/posts");
       setPosts(result.posts);
     } catch (error) {
       onNotice(error.message);
@@ -29,7 +29,7 @@ export default function FeedPage({ user, onNotice, onViewProfile }) {
       setLoading(false);
     }
   }
-  useEffect(() => { loadPosts(); }, []);
+  useEffect(() => { loadPosts(); }, [savedOnly]);
 
   // Mengirim teks dan gambar post ke backend.
   async function createPost(event) {
@@ -74,6 +74,16 @@ export default function FeedPage({ user, onNotice, onViewProfile }) {
       await loadPosts();
     } catch (error) {
       onNotice(error.message);
+    }
+  }
+
+  // Menambah atau menghapus post dari koleksi tersimpan.
+  async function toggleSave(postId) {
+    try {
+      await api(`/posts/${postId}/save`, { method: "POST" });
+      await loadPosts();
+    } catch (error) {
+      onNotice(error.message, "error");
     }
   }
 
@@ -175,7 +185,10 @@ export default function FeedPage({ user, onNotice, onViewProfile }) {
         <div className="mb-6 flex items-end justify-between gap-3">
           <div>
  
-            <h1 className="mt-1 text-3xl font-black tracking-tight text-neutral-950 sm:text-[2.1rem]">Beranda</h1>
+            <h1 className="mt-1 flex items-center gap-2 text-3xl font-black tracking-tight text-neutral-950 sm:text-[2.1rem]">
+              {savedOnly && <Bookmark size={26} />}
+              {savedOnly ? "Tersimpan" : "Beranda"}
+            </h1>
             {/* <p className="mt-1 text-sm text-neutral-500">Cerita terbaru dari komunitas ConnectSpace.</p> */}
           </div>
           <span className="mb-1 inline-flex shrink-0 items-center gap-2 rounded-full border border-[#d4d4d8] bg-white px-3 py-2 text-xs font-bold text-neutral-600 shadow-sm">
@@ -184,7 +197,7 @@ export default function FeedPage({ user, onNotice, onViewProfile }) {
           </span>
         </div>
 
-        <form onSubmit={createPost} className="mb-6 overflow-hidden rounded-[26px] border border-[#d4d4d8] bg-white shadow-[0_12px_34px_rgba(0,0,0,.07)] transition focus-within:border-[#a1a1aa] focus-within:shadow-[0_14px_38px_rgba(0,0,0,.11)]">
+        {!savedOnly && <form onSubmit={createPost} className="mb-6 overflow-hidden rounded-[26px] border border-[#d4d4d8] bg-white shadow-[0_12px_34px_rgba(0,0,0,.07)] transition focus-within:border-[#a1a1aa] focus-within:shadow-[0_14px_38px_rgba(0,0,0,.11)]">
           <div className="h-1 bg-gradient-to-r from-[#171717] via-[#52525b] to-[#d4d4d8]" />
           <div className="p-4 sm:p-5">
           <div className="flex gap-3">
@@ -220,7 +233,7 @@ export default function FeedPage({ user, onNotice, onViewProfile }) {
             </button>
           </div>
           </div>
-        </form>
+        </form>}
 
         {loading ? (
           <div className="rounded-3xl border border-neutral-200 bg-white px-6 py-14 text-center text-sm text-neutral-400 shadow-sm">
@@ -230,10 +243,12 @@ export default function FeedPage({ user, onNotice, onViewProfile }) {
         ) : posts.length === 0 ? (
           <div className="rounded-[28px] border border-[#d4d4d8] bg-white px-6 py-14 text-center shadow-[0_12px_34px_rgba(0,0,0,.06)]">
             <div className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-gradient-to-br from-[#f4f4f5] to-[#d4d4d8] text-[#171717]">
-              <MessageCircle />
+              {savedOnly ? <Bookmark /> : <MessageCircle />}
             </div>
-            <h2 className="mt-4 text-lg font-black text-neutral-900">Belum ada cerita</h2>
-            <p className="mt-1 text-sm text-neutral-500">Jadilah yang pertama berbagi kabar hari ini.</p>
+            <h2 className="mt-4 text-lg font-black text-neutral-900">{savedOnly ? "Belum ada postingan tersimpan" : "Belum ada cerita"}</h2>
+            <p className="mt-1 text-sm text-neutral-500">
+              {savedOnly ? "Simpan postingan yang ingin kamu lihat kembali." : "Jadilah yang pertama berbagi kabar hari ini."}
+            </p>
           </div>
         ) : (
           posts.map((post) => (
@@ -242,6 +257,7 @@ export default function FeedPage({ user, onNotice, onViewProfile }) {
               post={post}
               currentUser={user}
               onLike={() => toggleLike(post.id)}
+              onSave={() => toggleSave(post.id)}
               onDelete={() => deletePost(post.id)}
               onEdit={(formData) => editPost(post.id, formData)}
               onComment={(formData) => addComment(post.id, formData)}

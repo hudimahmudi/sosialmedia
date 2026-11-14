@@ -81,3 +81,37 @@ CREATE TABLE IF NOT EXISTS comment_likes (
   CONSTRAINT fk_comment_likes_comment FOREIGN KEY (comment_id)
     REFERENCES comments(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Menyimpan post yang ditandai pengguna untuk dilihat kembali.
+CREATE TABLE IF NOT EXISTS saved_posts (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  post_id BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_saved_posts_user_post (user_id, post_id),
+  KEY idx_saved_posts_user_created (user_id, created_at),
+  CONSTRAINT fk_saved_posts_user FOREIGN KEY (user_id)
+    REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_saved_posts_post FOREIGN KEY (post_id)
+    REFERENCES posts(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Menyimpan pemberitahuan untuk pemilik post tentang like dan komentar baru.
+CREATE TABLE IF NOT EXISTS notifications (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  actor_id BIGINT UNSIGNED NOT NULL,
+  post_id BIGINT UNSIGNED NOT NULL,
+  type ENUM('like', 'comment') NOT NULL,
+  read_at TIMESTAMP NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_notifications_user_created (user_id, created_at),
+  CONSTRAINT fk_notifications_user FOREIGN KEY (user_id)
+    REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_actor FOREIGN KEY (actor_id)
+    REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_post FOREIGN KEY (post_id)
+    REFERENCES posts(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

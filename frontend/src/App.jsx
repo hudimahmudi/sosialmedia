@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import ConfirmDialog from "./components/ConfirmDialog.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -10,7 +10,7 @@ import SecurityPage from "./pages/SecurityPage.jsx";
 import { api } from "./lib/api.js";
 
 // Menampilkan profil anggota berdasarkan ID dari alamat URL.
-function PublicProfileRoute({ currentUser, onEditProfile, onNotice }) {
+function PublicProfileRoute({ currentUser, onEditProfile, onNotice, initialTab }) {
   const { userId } = useParams();
   const navigate = useNavigate();
 
@@ -18,6 +18,7 @@ function PublicProfileRoute({ currentUser, onEditProfile, onNotice }) {
     <PublicProfilePage
       userId={userId ?? currentUser.id}
       currentUser={currentUser}
+      initialTab={initialTab}
       onEditProfile={onEditProfile}
       onViewProfile={(nextUserId) => navigate(`/profile/${nextUserId}`)}
       onNotice={onNotice}
@@ -52,15 +53,17 @@ export default function App() {
   }, []);
 
   // Menampilkan notifikasi sukses atau gagal dan mencegah timer lama menghapus pesan baru.
-  function showNotice(message, type = "success") {
+  const showNotice = useCallback((message, type = "success") => {
     setNotice(message);
     setNoticeType(type);
     window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(""), 4000);
-  }
+  }, []);
 
   const page = pathname === "/"
     ? "feed"
+    : pathname === "/saved"
+      ? "saved"
     : pathname === "/profile/edit"
       ? "editProfile"
       : pathname.startsWith("/profile")
@@ -71,6 +74,7 @@ export default function App() {
   function navigateTo(pageName) {
     const destinations = {
       feed: "/",
+      saved: "/saved",
       profile: "/profile",
       editProfile: "/profile/edit",
       security: "/security",
@@ -122,7 +126,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#f7f7fb] text-[#101018]">
-      <TopBar user={user} page={page} onNavigate={navigateTo} onLogout={() => setLogoutConfirmOpen(true)} />
+      <TopBar user={user} page={page} onNavigate={navigateTo} onLogout={() => setLogoutConfirmOpen(true)} onNotice={showNotice} />
       <ConfirmDialog
         open={logoutConfirmOpen}
         title="Keluar dari akun?"
@@ -150,6 +154,10 @@ export default function App() {
         <Route
           path="/"
           element={<FeedPage user={user} onNotice={showNotice} onViewProfile={(userId) => navigate(`/profile/${userId}`)} />}
+        />
+        <Route
+          path="/saved"
+          element={<PublicProfileRoute currentUser={user} initialTab="saved" onEditProfile={() => navigate("/profile/edit")} onNotice={showNotice} />}
         />
         <Route
           path="/profile"

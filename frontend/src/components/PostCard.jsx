@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  Camera, Heart, ImagePlus, MessageCircle, MoreHorizontal, Pencil, Reply, Send, Trash2, X
+  Bookmark, Camera, Heart, ImagePlus, MessageCircle, MoreHorizontal, Pencil, Reply, Send, Trash2, X
 } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import ConfirmDialog from "./ConfirmDialog.jsx";
@@ -250,7 +250,7 @@ function CommentItem({ item, onLike, onReply, onEdit, onDelete, onViewProfile, c
 
 // Merender post, komentar, dan menu tindakan untuk pemilik post.
 export default function PostCard({
-  post, currentUser, onLike, onDelete, onEdit, onComment, onCommentLike,
+  post, currentUser, onLike, onSave, onDelete, onEdit, onComment, onCommentLike,
   onCommentEdit, onCommentDelete, onViewProfile, onNotice
 }) {
   const [comment, setComment] = useState("");
@@ -472,6 +472,16 @@ export default function PostCard({
             </button>
             <button onClick={() => setShowComments(!showComments)} className="flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[#171717]">
               <MessageCircle size={19} /> {post.commentCount || ""} <span>Komentar</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSave}
+              className={`ml-auto flex items-center gap-2 text-xs font-semibold transition ${post.savedByMe ? "text-[#171717]" : "text-neutral-500 hover:text-[#171717]"}`}
+              aria-label={post.savedByMe ? "Hapus dari tersimpan" : "Simpan postingan"}
+              aria-pressed={Boolean(post.savedByMe)}
+            >
+              <Bookmark size={18} fill={post.savedByMe ? "currentColor" : "none"} />
+              <span>{post.savedByMe ? "Tersimpan" : "Simpan"}</span>
             </button>
           </div>
 

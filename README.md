@@ -11,7 +11,7 @@ ConnectSpace adalah MVP media sosial internal sesuai PRD. Frontend React + Vite 
 
 Backend terhubung ke MySQL lokal pada `localhost:3306` dan database `connectspace`. Isi `DB_USER` dan `DB_PASSWORD` di `backend/.env` sesuai akun MySQL Anda; nilai bawaan adalah user `root` tanpa password.
 
-Jika database `connectspace` dan tabel `users`, `posts`, `likes`, serta `comments` sudah ada, **jangan jalankan schema lagi**. Bila tabelnya belum ada, jalankan `backend/database/schema.sql` satu kali melalui MySQL Workbench atau CLI.
+Jika database `connectspace` dan tabel `users`, `posts`, `likes`, serta `comments` sudah ada, **jangan jalankan schema lagi**. Bila tabelnya belum ada, jalankan `backend/database/schema.sql` satu kali melalui MySQL Workbench atau CLI. Backend otomatis membuat tabel `saved_posts` dan `notifications` saat mulai.
 Backend dapat membaca kolom isi komentar yang bernama `content` maupun `comment`, sehingga tetap cocok dengan kedua versi tabel komentar.
 
 ## 2. Jalankan backend
@@ -42,7 +42,7 @@ Frontend mengirim request ke `http://localhost:4000` secara default. Jika alamat
 - `frontend/src/pages/` berisi halaman login/registrasi, beranda, profil publik, edit profil, dan keamanan akun.
 - `frontend/src/components/` berisi komponen bersama seperti topbar, avatar, formulir, dan kartu post.
 - `frontend/src/lib/api.js` mengatur request ke backend beserta cookie sesi dan token CSRF.
-- Navigasi frontend memakai React Router DOM: `/` untuk beranda, `/profile` untuk profil sendiri, `/profile/:userId` untuk profil anggota, `/profile/edit` untuk edit profil, dan `/security` untuk keamanan akun.
+- Navigasi frontend memakai React Router DOM: `/` untuk beranda, `/saved` untuk postingan tersimpan, `/profile` untuk profil sendiri, `/profile/:userId` untuk profil anggota, `/profile/edit` untuk edit profil, dan `/security` untuk keamanan akun.
 - Styling halaman menggunakan kelas Tailwind langsung di JSX.
 
 ## Fitur MVP
@@ -50,7 +50,7 @@ Frontend mengirim request ke `http://localhost:4000` secara default. Jika alamat
 - Registrasi dengan validasi, hash bcrypt, dan sesi login otomatis.
 - Login, logout, dan perlindungan rute berbasis sesi.
 - Profil publik anggota dengan foto, bio, dan postingan; edit profil dan penggantian password tersedia terpisah.
-- Feed terbaru, post teks/gambar dengan lokasi perkiraan opsional, edit dan hapus post milik sendiri, like toggle, serta komentar teks/gambar dengan lokasi opsional.
+- Feed terbaru, post teks/gambar dengan lokasi perkiraan opsional, edit dan hapus post milik sendiri, like toggle, komentar teks/gambar, notifikasi saat post mendapat like atau komentar, dan koleksi post tersimpan.
 - Lokasi perkiraan postingan dapat ditambahkan secara manual lewat tombol; komentar dan balasan meminta izin lokasi browser saat dikirim. Koordinat dibulatkan sebelum dikirim ke OpenStreetMap untuk mendapatkan nama tempat. Lokasi tidak dibagikan jika izin ditolak, dan tampilan nama mencantumkan atribusi OpenStreetMap.
 - Upload gambar JPG, PNG, GIF, atau WEBP hingga 5 MB serta dukungan URL HTTP/HTTPS.
 

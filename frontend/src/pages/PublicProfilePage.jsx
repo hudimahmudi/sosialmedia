@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, ImagePlus, Pencil, UserRound } from "lucide-react";
+import { Bookmark, CalendarDays, ImagePlus, Pencil, UserRound } from "lucide-react";
 import Avatar from "../components/Avatar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import PostCard from "../components/PostCard.jsx";
@@ -9,12 +9,14 @@ import { api } from "../lib/api.js";
 export default function PublicProfilePage({
   userId,
   currentUser,
+  initialTab = "posts",
   onEditProfile,
   onViewProfile,
   onNotice
 }) {
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [postToDelete, setPostToDelete] = useState(null);
@@ -25,7 +27,12 @@ export default function PublicProfilePage({
     try {
       const result = await api(`/users/${userId}/profile`);
       setProfile(result.user);
-      setPosts(result.posts);
+      if (String(userId) === String(currentUser.id) && activeTab === "saved") {
+        const savedResult = await api("/saved-posts");
+        setPosts(savedResult.posts);
+      } else {
+        setPosts(result.posts);
+      }
     } catch (error) {
       setProfile(null);
       onNotice(error.message);
@@ -33,7 +40,8 @@ export default function PublicProfilePage({
       setLoading(false);
     }
   }
-  useEffect(() => { loadProfile(); }, [userId]);
+  useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
+  useEffect(() => { loadProfile(); }, [userId, activeTab]);
 
   // Memperbarui status like post langsung tanpa memuat ulang seluruh profil.
   async function toggleLike(postId) {
@@ -50,6 +58,20 @@ export default function PublicProfilePage({
       }));
     } catch (error) {
       onNotice(error.message);
+    }
+  }
+
+  // Mengubah status tersimpan post tanpa memuat ulang profil.
+  async function toggleSave(postId) {
+    try {
+      const result = await api(`/posts/${postId}/save`, { method: "POST" });
+      setPosts((currentPosts) => activeTab === "saved" && !result.saved
+        ? currentPosts.filter((post) => String(post.id) !== String(postId))
+        : currentPosts.map((post) => (
+          String(post.id) === String(postId) ? { ...post, savedByMe: result.saved } : post
+        )));
+    } catch (error) {
+      onNotice(error.message, "error");
     }
   }
 
@@ -195,7 +217,7 @@ export default function PublicProfilePage({
                 {profile.name}
               </h1>
               <p className="mt-1 text-sm text-neutral-500">
-                {posts.length} postingan · Anggota ConnectSpace
+                {posts.length} {activeTab === "saved" ? "postingan tersimpan" : "postingan"} · Anggota ConnectSpace
               </p>
             </div>
             {isOwnProfile && (
@@ -226,10 +248,29 @@ export default function PublicProfilePage({
           </div>
         </div>
 
-        <div className="border-t border-neutral-200 px-5 sm:px-8">
-          <div className="w-fit border-b-[3px] border-[#171717] px-2 py-3 text-sm font-bold text-[#262626]">
+        <div className="flex border-t border-neutral-200 px-5 sm:px-8">
+          <button
+            type="button"
+            onClick={() => setActiveTab("posts")}
+            aria-current={activeTab === "posts" ? "page" : undefined}
+            className={`flex items-center gap-2 border-b-[3px] px-2 py-3 text-sm font-bold transition ${
+              activeTab === "posts" ? "border-[#171717] text-[#262626]" : "border-transparent text-neutral-500 hover:text-neutral-800"
+            }`}
+          >
             Postingan
-          </div>
+          </button>
+          {isOwnProfile && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("saved")}
+              aria-current={activeTab === "saved" ? "page" : undefined}
+              className={`ml-5 flex items-center gap-2 border-b-[3px] px-2 py-3 text-sm font-bold transition ${
+                activeTab === "saved" ? "border-[#171717] text-[#262626]" : "border-transparent text-neutral-500 hover:text-neutral-800"
+              }`}
+            >
+              <Bookmark size={16} /> Tersimpan
+            </button>
+          )}
         </div>
       </section>
 
@@ -239,9 +280,15 @@ export default function PublicProfilePage({
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#f4f4f5] text-[#171717]">
               <ImagePlus />
             </div>
-            <h2 className="mt-4 font-bold text-neutral-900">Belum ada postingan</h2>
+            <h2 className="mt-4 font-bold text-neutral-900">
+              {activeTab === "saved" ? "Belum ada postingan tersimpan" : "Belum ada postingan"}
+            </h2>
             <p className="mt-1 text-sm text-neutral-500">
-              {isOwnProfile ? "Bagikan cerita pertamamu dari halaman Beranda." : "Postingan anggota ini akan muncul di sini."}
+              {activeTab === "saved"
+                ? "Postingan yang kamu simpan akan muncul di sini."
+                : isOwnProfile
+                  ? "Bagikan cerita pertamamu dari halaman Beranda."
+                  : "Postingan anggota ini akan muncul di sini."}
             </p>
           </div>
         ) : (
@@ -251,6 +298,7 @@ export default function PublicProfilePage({
               post={post}
               currentUser={currentUser}
               onLike={() => toggleLike(post.id)}
+              onSave={() => toggleSave(post.id)}
               onDelete={() => deletePost(post.id)}
               onEdit={(formData) => editPost(post.id, formData)}
               onComment={(formData) => addComment(post.id, formData)}
