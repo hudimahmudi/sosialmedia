@@ -244,3 +244,4 @@ export default function TopBar({ user, page, onNavigate, onLogout, onNotice }) {
     </header>
   );
 }
+// pada page ini menampilkan identitas aplikasi dan navigasi utama pada topbar. Topbar mencakup tombol untuk beranda, notifikasi, dan menu akun pengguna. Notifikasi diperbarui secara berkala, dan menu akun memungkinkan pengguna untuk mengakses profil, mengedit profil, mengelola keamanan akun, dan keluar dari aplikasi.

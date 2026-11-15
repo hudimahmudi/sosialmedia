@@ -1,12 +1,21 @@
-// Menjalankan API ConnectSpace, sesi login, dan endpoint sesuai alur PRD.
+// Menjalankan API ConnectSpace, sesi login, dan endpoint sesuai alur yang ditentukan di frontend.
+
 import "dotenv/config";
-import express from "express";
+// Modul dotenv digunakan untuk memuat variabel lingkungan dari file .env. Ini perlu diinstal via npm
+import express from "express"; 
+// Modul express digunakan untuk membuat server web dan menangani rute HTTP. Ini perlu diinstal via npm
 import cors from "cors";
+// Modul cors digunakan untuk mengizinkan permintaan lintas domain dari frontend. Ini perlu diinstal via npm
 import session from "express-session";
+// Modul express-session digunakan untuk mengelola sesi pengguna di server. Ini perlu diinstal via npm
 import MySQLStoreFactory from "express-mysql-session";
+// Modul express-mysql-session digunakan untuk menyimpan sesi pengguna di database MySQL. Ini perlu diinstal via npm
 import bcrypt from "bcryptjs";
+// Modul bcryptjs digunakan untuk meng-hash password pengguna dengan aman. Ini perlu diinstal via npm
 import multer from "multer";
+// Modul multer digunakan untuk menangani unggahan file dari permintaan HTTP. Ini perlu diinstal via npm
 import { db } from "./db.js";
+// Modul db digunakan untuk mengakses database MySQL yang sudah dikonfigurasi. Ini adalah modul lokal yang dibuat di file db.js
 import {
   imageUpload,
   removeImage,
@@ -15,13 +24,15 @@ import {
   saveImage,
   validateImageUrl
 } from "./middleware.js";
+// Modul middleware digunakan untuk menyediakan pemeriksaan login, token CSRF, dan penanganan upload gambar. Ini adalah modul lokal yang dibuat di file middleware.js
 
-const app = express();
-const port = Number(process.env.PORT || 4000);
-let commentColumn = "content";
-const geocodedLocations = new Map();
-let geocodingQueue = Promise.resolve();
-let lastGeocodingRequestAt = 0;
+const app = express(); // Membuat instance aplikasi Express untuk menangani permintaan HTTP dan rute API.
+const port = Number(process.env.PORT || 4000); // Menentukan port server dari variabel lingkungan atau default ke 4000 jika tidak ada.
+let commentColumn = "content"; // Menentukan nama kolom untuk konten komentar, default ke "content". Ini dapat diubah jika diperlukan.
+const geocodedLocations = new Map(); // Menyimpan lokasi yang sudah di-geocode untuk menghindari permintaan berulang ke layanan geocoding eksternal. Ini menggunakan Map untuk efisiensi pencarian.
+let geocodingQueue = Promise.resolve(); // Menyimpan antrian permintaan geocoding untuk memastikan bahwa permintaan dilakukan secara berurutan dan tidak melebihi batas layanan eksternal. Ini menggunakan Promise untuk mengelola urutan eksekusi.
+let lastGeocodingRequestAt = 0; // Menyimpan waktu permintaan geocoding terakhir untuk mengatur jeda antara permintaan agar tidak melebihi batas layanan eksternal. Ini menggunakan timestamp dalam milidetik.
+
 // Store sesi memakai konfigurasi koneksi sendiri yang kompatibel dengan driver callback.
 const sessionStore = new (MySQLStoreFactory(session))({
   host: process.env.DB_HOST || "localhost",
@@ -30,14 +41,16 @@ const sessionStore = new (MySQLStoreFactory(session))({
   password: process.env.DB_PASSWORD || "",
   database: process.env.DB_NAME || "connectspace"
 });
+// Membuat store sesi menggunakan express-mysql-session dengan konfigurasi koneksi ke database MySQL. Ini memungkinkan penyimpanan sesi pengguna di database untuk menjaga konsistensi dan skalabilitas
 
 // Mengizinkan aplikasi Vite mengirim cookie sesi ke API saat development.
 app.use(cors({
   origin: process.env.FRONTEND_URL || "http://localhost:5173",
   credentials: true
 }));
-app.use(express.json({ limit: "1mb" }));
-app.use("/uploads", express.static("uploads", { fallthrough: false }));
+// Mengizinkan permintaan lintas domain dari frontend yang berjalan di Vite, termasuk pengiriman cookie sesi. Ini penting untuk menjaga autentikasi pengguna saat berinteraksi dengan API dari domain yang berbeda
+app.use(express.json({ limit: "1mb" })); // Mengizinkan server untuk menerima dan mem-parsing permintaan JSON dengan batas ukuran 1 MB. Ini penting untuk menangani data yang dikirim dari frontend, seperti konten post atau komentar
+app.use("/uploads", express.static("uploads", { fallthrough: false })); // Menyajikan file statis dari direktori "uploads" untuk mengakses gambar yang diunggah. Opsi fallthrough: false memastikan bahwa permintaan yang tidak ditemukan akan menghasilkan kesalahan 404, bukan diteruskan ke middleware berikutnya
 app.use(session({
   name: "connectspace.sid",
   secret: process.env.SESSION_SECRET || "ubah-secret-ini-sebelum-deploy",
@@ -51,6 +64,7 @@ app.use(session({
     maxAge: 1000 * 60 * 60 * 24 * 7
   }
 }));
+// Menggunakan middleware express-session untuk mengelola sesi pengguna, termasuk pengaturan nama cookie, secret untuk menandatangani cookie, store untuk menyimpan sesi di database, dan pengaturan cookie seperti httpOnly, sameSite, secure, dan maxAge. Ini penting untuk menjaga keamanan dan konsistensi sesi pengguna di seluruh permintaan
 
 // Membuat token keamanan untuk formulir sebelum pengguna mengirim perubahan.
 app.get("/api/csrf", (req, res) => {
@@ -59,12 +73,14 @@ app.get("/api/csrf", (req, res) => {
   }
   res.json({ csrfToken: req.session.csrfToken });
 });
+// Menyediakan endpoint untuk menghasilkan token CSRF yang unik untuk setiap sesi pengguna. Token ini digunakan untuk melindungi permintaan yang mengubah data dari serangan CSRF. Jika token belum ada di sesi, server akan membuat token baru dan mengembalikannya dalam respons JSON
 
 // Mengembalikan informasi akun aktif atau status pengguna sebagai tamu.
 app.get("/api/auth/me", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({ user: req.session.user || null });
 });
+// Menyediakan endpoint untuk mendapatkan informasi akun pengguna yang sedang aktif. Jika pengguna belum login, server akan mengembalikan null. Header Cache-Control: no-store digunakan untuk mencegah penyimpanan respons di cache browser, sehingga selalu mendapatkan data terbaru dari server
 
 // Mengubah koordinat perkiraan menjadi nama tempat memakai layanan OpenStreetMap.
 app.post("/api/location/reverse", requireAuth, requireCsrf, async (req, res, next) => {
@@ -88,6 +104,7 @@ app.post("/api/location/reverse", requireAuth, requireCsrf, async (req, res, nex
     res.status(502).json({ message: "Nama lokasi tidak dapat ditemukan saat ini. Silakan coba lagi." });
   }
 });
+// Menyediakan endpoint untuk melakukan reverse geocoding, yaitu mengubah koordinat latitude dan longitude menjadi nama tempat menggunakan layanan OpenStreetMap. Endpoint ini memerlukan autentikasi pengguna dan token CSRF. Jika koordinat tidak valid, server akan mengembalikan status 400 dengan pesan kesalahan. Jika permintaan ke layanan eksternal gagal, server akan mengembalikan status 502 dengan pesan kesalahan yang sesuai
 
 // Mendaftarkan akun baru, menyimpan hash, lalu membuat sesi login otomatis.
 app.post("/api/auth/register", requireCsrf, async (req, res, next) => {
@@ -128,8 +145,9 @@ app.post("/api/auth/register", requireCsrf, async (req, res, next) => {
     next(error);
   }
 });
+// Menyediakan endpoint untuk mendaftarkan akun baru. Endpoint ini memvalidasi input nama, email, dan password, memeriksa apakah email sudah terdaftar, meng-hash password menggunakan bcrypt, menyimpan data pengguna baru ke database, dan membuat sesi login otomatis. Jika ada kesalahan selama proses ini, server akan mengembalikan status yang sesuai dengan pesan kesalahan
 
-// Verifica o login com mensagem genérica e regenera a sessão autenticada.
+// verifikasi endpoint login, memeriksa email dan password, lalu membuat sesi login baru.
 app.post("/api/auth/login", requireCsrf, async (req, res, next) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
@@ -155,6 +173,7 @@ app.post("/api/auth/login", requireCsrf, async (req, res, next) => {
     next(error);
   }
 });
+// Menyediakan endpoint untuk login pengguna. Endpoint ini memvalidasi email dan password, memeriksa kecocokan dengan data di database menggunakan bcrypt, dan jika berhasil, membuat sesi login baru dengan regenerasi sesi untuk keamanan. Jika login gagal, server akan mengembalikan status 401 dengan pesan kesalahan yang sesuai
 
 // Mengakhiri sesi dan menghapus cookie setelah pengguna keluar.
 app.post("/api/auth/logout", requireAuth, requireCsrf, (req, res, next) => {
@@ -164,6 +183,7 @@ app.post("/api/auth/logout", requireAuth, requireCsrf, (req, res, next) => {
     res.json({ message: "Anda sudah keluar." });
   });
 });
+// Menyediakan endpoint untuk logout pengguna. Endpoint ini memerlukan autentikasi dan token CSRF, menghancurkan sesi pengguna di server, menghapus cookie sesi dari browser, dan mengembalikan respons JSON yang mengonfirmasi bahwa pengguna telah keluar. Jika ada kesalahan saat menghancurkan sesi, server akan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Menampilkan profil dan post publik anggota tanpa membagikan email atau password.
 app.get("/api/users/:id/profile", requireAuth, async (req, res, next) => {
@@ -230,6 +250,7 @@ app.get("/api/users/:id/profile", requireAuth, async (req, res, next) => {
     next(error);
   }
 });
+// Menyediakan endpoint untuk mengambil profil pengguna tertentu beserta post publik mereka. Endpoint ini memerlukan autentikasi pengguna, memvalidasi ID pengguna, mengambil data profil dan post dari database, serta menghitung jumlah like dan komentar untuk setiap post. Hasilnya dikembalikan dalam format JSON, termasuk informasi apakah post disukai atau disimpan oleh pengguna aktif. Jika profil tidak ditemukan atau terjadi kesalahan, server akan mengembalikan status yang sesuai dengan pesan kesalahan
 
 // Mengambil feed terbaru beserta data like dan komentar setiap post.
 app.get("/api/posts", requireAuth, async (req, res, next) => {
@@ -279,6 +300,7 @@ app.get("/api/posts", requireAuth, async (req, res, next) => {
     next(error);
   }
 });
+// Menyediakan endpoint untuk mengambil feed terbaru yang berisi post dari semua pengguna. Endpoint ini memerlukan autentikasi pengguna, mengambil data post dari database, menghitung jumlah like dan komentar untuk setiap post, serta mengelompokkan komentar berdasarkan post. Hasilnya dikembalikan dalam format JSON, termasuk informasi apakah post disukai atau disimpan oleh pengguna aktif. Jika terjadi kesalahan, server akan mengembalikan status yang sesuai dengan pesan kesalahan
 
 // Mengambil post yang disimpan pengguna, dengan status like dan komentar terbaru.
 app.get("/api/saved-posts", requireAuth, async (req, res, next) => {
@@ -331,6 +353,7 @@ app.get("/api/saved-posts", requireAuth, async (req, res, next) => {
     next(error);
   }
 });
+// Menyediakan endpoint untuk mengambil post yang disimpan oleh pengguna aktif. Endpoint ini memerlukan autentikasi pengguna, mengambil data post yang disimpan dari database, menghitung jumlah like dan komentar untuk setiap post, serta mengelompokkan komentar berdasarkan post. Hasilnya dikembalikan dalam format JSON, termasuk informasi apakah post disukai atau disimpan oleh pengguna aktif. Jika terjadi kesalahan, server akan mengembalikan status yang sesuai dengan pesan kesalahan
 
 // Mengambil notifikasi terbaru serta jumlah notifikasi yang belum dibaca.
 app.get("/api/notifications", requireAuth, async (req, res, next) => {
@@ -360,6 +383,7 @@ app.get("/api/notifications", requireAuth, async (req, res, next) => {
     next(error);
   }
 });
+// Menyediakan endpoint untuk mengambil notifikasi terbaru untuk pengguna aktif. Endpoint ini memerlukan autentikasi pengguna, mengambil data notifikasi dari database, menghitung jumlah notifikasi yang belum dibaca, dan mengembalikan hasil dalam format JSON. Setiap notifikasi mencakup informasi tentang jenis notifikasi, ID post terkait, status baca, waktu dibuat, serta informasi tentang pengguna yang melakukan aksi (actor). Jika terjadi kesalahan, server akan mengembalikan status yang sesuai dengan pesan kesalahan
 
 // Menandai notifikasi yang belum dibaca sebagai sudah dibaca.
 app.post("/api/notifications/read", requireAuth, requireCsrf, async (req, res, next) => {
@@ -373,6 +397,7 @@ app.post("/api/notifications/read", requireAuth, requireCsrf, async (req, res, n
     next(error);
   }
 });
+// Menyimpan lokasi yang di-geocode untuk menghindari permintaan berulang ke layanan eksternal.
 
 // Membuat post dengan teks, gambar unggahan, atau URL gambar yang valid.
 app.post("/api/posts", requireAuth, requireCsrf, imageUpload.single("image"), async (req, res, next) => {
@@ -404,6 +429,7 @@ app.post("/api/posts", requireAuth, requireCsrf, imageUpload.single("image"), as
     next(error);
   }
 });
+// Menyediakan endpoint untuk membuat post baru. Endpoint ini memerlukan autentikasi pengguna dan token CSRF, serta dapat menangani unggahan gambar menggunakan multer. Input konten, URL gambar, dan lokasi divalidasi sebelum disimpan ke database. Jika berhasil, server mengembalikan ID post baru dalam respons JSON. Jika terjadi kesalahan, server akan menghapus gambar yang diunggah (jika ada) dan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Memperbarui teks atau gambar post hanya jika post dimiliki pengguna aktif.
 app.put("/api/posts/:id", requireAuth, requireCsrf, imageUpload.single("image"), async (req, res, next) => {
@@ -451,6 +477,7 @@ app.put("/api/posts/:id", requireAuth, requireCsrf, imageUpload.single("image"),
     next(error);
   }
 });
+// Menyediakan endpoint untuk memperbarui post yang dimiliki oleh pengguna aktif. Endpoint ini memerlukan autentikasi pengguna, token CSRF, dan dapat menangani unggahan gambar. Input konten, URL gambar, dan opsi penghapusan gambar divalidasi sebelum diperbarui di database. Jika berhasil, server mengembalikan pesan konfirmasi dalam respons JSON. Jika terjadi kesalahan, server akan menghapus gambar yang diunggah (jika ada) dan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Melindungi penghapusan post dengan pemeriksaan pemilik di sisi server.
 app.delete("/api/posts/:id", requireAuth, requireCsrf, async (req, res, next) => {
@@ -467,6 +494,7 @@ app.delete("/api/posts/:id", requireAuth, requireCsrf, async (req, res, next) =>
     next(error);
   }
 });
+// Menyediakan endpoint untuk menghapus post yang dimiliki oleh pengguna aktif. Endpoint ini memerlukan autentikasi pengguna dan token CSRF, serta memeriksa apakah post tersebut benar-benar dimiliki oleh pengguna sebelum dihapus dari database. Jika berhasil, server mengembalikan pesan konfirmasi dalam respons JSON. Jika post tidak ditemukan atau bukan milik pengguna, server akan mengembalikan status 403 dengan pesan kesalahan yang sesuai. Jika terjadi kesalahan lain, server akan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Mengubah like menjadi aktif atau nonaktif dengan constraint unik di database.
 app.post("/api/posts/:id/like", requireAuth, requireCsrf, async (req, res, next) => {
@@ -497,6 +525,7 @@ app.post("/api/posts/:id/like", requireAuth, requireCsrf, async (req, res, next)
     next(error);
   }
 });
+// Menyediakan endpoint untuk mengaktifkan atau menonaktifkan like pada post. Endpoint ini memerlukan autentikasi pengguna dan token CSRF, serta memeriksa apakah post tersebut ada di database. Jika pengguna sudah menyukai post, like akan dihapus; jika belum, like akan ditambahkan. Jika like berhasil ditambahkan dan post bukan milik pengguna aktif, notifikasi akan dibuat untuk pemilik post. Hasilnya dikembalikan dalam format JSON yang menunjukkan status like saat ini. Jika terjadi kesalahan, server akan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Menyimpan atau menghapus post dari koleksi pribadi pengguna.
 app.post("/api/posts/:id/save", requireAuth, requireCsrf, async (req, res, next) => {
@@ -522,6 +551,7 @@ app.post("/api/posts/:id/save", requireAuth, requireCsrf, async (req, res, next)
     next(error);
   }
 });
+// Menyediakan endpoint untuk menyimpan atau menghapus post dari koleksi pribadi pengguna. Endpoint ini memerlukan autentikasi pengguna dan token CSRF, serta memeriksa apakah post tersebut ada di database. Jika post sudah disimpan, akan dihapus; jika belum, akan ditambahkan ke koleksi. Hasilnya dikembalikan dalam format JSON yang menunjukkan status simpan saat ini. Jika terjadi kesalahan, server akan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Membuat komentar teks atau gambar, lalu menautkannya ke post dan akun aktif.
 app.post("/api/posts/:id/comments", requireAuth, requireCsrf, imageUpload.single("image"), async (req, res, next) => {
@@ -578,6 +608,7 @@ app.post("/api/posts/:id/comments", requireAuth, requireCsrf, imageUpload.single
     next(error);
   }
 });
+// Menyediakan endpoint untuk membuat komentar pada post tertentu. Endpoint ini memerlukan autentikasi pengguna, token CSRF, dan dapat menangani unggahan gambar. Input konten, URL gambar, lokasi, dan ID komentar balasan divalidasi sebelum disimpan ke database. Jika berhasil, server mengembalikan pesan konfirmasi dalam respons JSON. Jika terjadi kesalahan, server akan menghapus gambar yang diunggah (jika ada) dan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Mengaktifkan atau membatalkan like pada komentar milik post yang valid.
 app.post("/api/comments/:id/like", requireAuth, requireCsrf, async (req, res, next) => {
@@ -606,6 +637,7 @@ app.post("/api/comments/:id/like", requireAuth, requireCsrf, async (req, res, ne
     next(error);
   }
 });
+// Menyediakan endpoint untuk mengaktifkan atau menonaktifkan like pada komentar. Endpoint ini memerlukan autentikasi pengguna dan token CSRF, serta memeriksa apakah komentar tersebut ada di database. Jika pengguna sudah menyukai komentar, like akan dihapus; jika belum, like akan ditambahkan. Hasilnya dikembalikan dalam format JSON yang menunjukkan status like saat ini. Jika terjadi kesalahan, server akan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Memperbarui teks komentar hanya jika komentar tersebut milik akun aktif.
 app.put("/api/comments/:id", requireAuth, requireCsrf, async (req, res, next) => {
@@ -638,6 +670,7 @@ app.put("/api/comments/:id", requireAuth, requireCsrf, async (req, res, next) =>
     next(error);
   }
 });
+// Menyediakan endpoint untuk memperbarui komentar yang dimiliki oleh pengguna aktif. Endpoint ini memerlukan autentikasi pengguna dan token CSRF, serta memvalidasi ID komentar dan konten baru sebelum diperbarui di database. Jika berhasil, server mengembalikan pesan konfirmasi dalam respons JSON. Jika komentar tidak ditemukan atau bukan milik pengguna, server akan mengembalikan status 404 dengan pesan kesalahan yang sesuai. Jika terjadi kesalahan lain, server akan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Menghapus komentar hanya jika komentar tersebut milik akun aktif.
 app.delete("/api/comments/:id", requireAuth, requireCsrf, async (req, res, next) => {
@@ -657,6 +690,7 @@ app.delete("/api/comments/:id", requireAuth, requireCsrf, async (req, res, next)
     next(error);
   }
 });
+// Menyediakan endpoint untuk menghapus komentar yang dimiliki oleh pengguna aktif. Endpoint ini memerlukan autentikasi pengguna dan token CSRF, serta memvalidasi ID komentar sebelum dihapus dari database. Jika berhasil, server mengembalikan pesan konfirmasi dalam respons JSON. Jika komentar tidak ditemukan atau bukan milik pengguna, server akan mengembalikan status 404 dengan pesan kesalahan yang sesuai. Jika terjadi kesalahan lain, server akan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Memperbarui nama, bio, serta foto profil pengguna yang sedang login.
 app.put("/api/profile", requireAuth, requireCsrf, imageUpload.single("avatar"), async (req, res, next) => {
@@ -684,6 +718,7 @@ app.put("/api/profile", requireAuth, requireCsrf, imageUpload.single("avatar"), 
     next(error);
   }
 });
+// Menyediakan endpoint untuk memperbarui profil pengguna aktif, termasuk nama, bio, dan foto profil. Endpoint ini memerlukan autentikasi pengguna, token CSRF, dan dapat menangani unggahan gambar. Input nama, bio, dan URL foto divalidasi sebelum diperbarui di database. Jika berhasil, server mengembalikan data pengguna yang diperbarui dalam respons JSON. Jika terjadi kesalahan, server akan menghapus gambar yang diunggah (jika ada) dan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Mengganti password setelah memverifikasi password lama dengan hash database.
 app.put("/api/profile/password", requireAuth, requireCsrf, async (req, res, next) => {
@@ -710,6 +745,7 @@ app.put("/api/profile/password", requireAuth, requireCsrf, async (req, res, next
     next(error);
   }
 });
+// Menyediakan endpoint untuk mengganti password pengguna aktif. Endpoint ini memerlukan autentikasi pengguna dan token CSRF, serta memvalidasi password lama, password baru, dan konfirmasi password baru sebelum memperbarui hash password di database. Jika berhasil, server mengembalikan pesan konfirmasi dalam respons JSON. Jika terjadi kesalahan, server akan meneruskan kesalahan ke middleware penanganan kesalahan
 
 // Menampilkan pesan kesalahan upload dan server secara konsisten untuk frontend.
 app.use((error, _req, res, _next) => {
@@ -722,6 +758,7 @@ app.use((error, _req, res, _next) => {
   }
   res.status(500).json({ message: "Terjadi kesalahan pada server. Silakan coba lagi." });
 });
+// Menangani rute yang tidak ditemukan dengan respons 404.
 
 // Memeriksa database sebelum API mulai menerima request.
 db.getConnection()
@@ -795,11 +832,13 @@ db.getConnection()
     console.error("Koneksi MySQL gagal:", error.message);
     process.exitCode = 1;
   });
+// Menyediakan endpoint untuk memeriksa status server dan koneksi database.  
 
 // Membuat token kriptografis untuk melindungi request yang mengubah data.
 function cryptoRandomToken() {
   return globalThis.crypto.randomUUID();
 }
+// Menyimpan token CSRF di sesi pengguna dan mengirimkannya ke frontend.
 
 // Menerima koordinat lintang-bujur valid dan menyimpannya dengan ketelitian kasar.
 function parseLocation(value) {
@@ -808,6 +847,7 @@ function parseLocation(value) {
   if (raw.length <= 255 && !raw.includes("\n")) return raw;
   return undefined;
 }
+// Memvalidasi dan menyimpan lokasi yang diberikan oleh pengguna, memastikan panjangnya tidak melebihi 255 karakter dan tidak mengandung baris baru. Jika valid, lokasi dikembalikan; jika kosong, dikembalikan null; jika tidak valid, dikembalikan undefined
 
 // Antrikan reverse geocoding agar mematuhi batas penggunaan layanan publik Nominatim.
 async function findPlaceName(latitude, longitude) {
@@ -865,3 +905,4 @@ async function findPlaceName(latitude, longitude) {
   geocodingQueue = request.catch(() => undefined);
   return request;
 }
+// Fungsi ini melakukan reverse geocoding untuk menemukan nama tempat berdasarkan koordinat lintang dan bujur yang diberikan. Hasilnya disimpan dalam cache untuk menghindari permintaan berulang ke layanan eksternal. Fungsi ini juga memastikan bahwa permintaan ke layanan geocoding dilakukan dengan jeda minimal 1 detik untuk mematuhi batas penggunaan layanan publik Nominatim. Jika berhasil, nama tempat dikembalikan; jika gagal, kesalahan akan dilemparkan

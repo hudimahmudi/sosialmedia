@@ -50,3 +50,4 @@ export default function LocationPicker({ value, onChange, onNotice, disabled = f
     </div>
   );
 }
+// pada page ini menambahkan nama tempat perkiraan setelah pengguna meminta lokasi dan memberi izin browser. Jika lokasi berhasil diperoleh, nama tempat akan ditampilkan dengan ikon pin lokasi dan tombol untuk menghapus lokasi. Jika terjadi kesalahan saat mendapatkan lokasi, pesan kesalahan akan ditampilkan melalui fungsi `onNotice`.

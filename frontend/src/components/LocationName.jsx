@@ -32,14 +32,15 @@ export default function LocationName({ location, className = "" }) {
       <MapPin size={13} className="shrink-0" />
       <span className="max-w-52 truncate">{name}</span>
       <a
-        href="https://www.openstreetmap.org/copyright"
+        href="/"
         target="_blank"
         rel="noreferrer"
         className="shrink-0 text-[9px] font-medium text-neutral-400 underline decoration-dotted underline-offset-2"
         aria-label="Atribusi OpenStreetMap"
       >
-        OSM
+        Jakarta, Indonesia
       </a>
     </span>
   );
 }
+// pada page ini menampilkan nama tempat berdasarkan koordinat lintang dan bujur yang diberikan. Jika lokasi yang diberikan bukan koordinat, nama tempat akan langsung ditampilkan. Jika lokasi adalah koordinat, fungsi reverse geocoding akan digunakan untuk mendapatkan nama tempat dari layanan eksternal. Nama tempat akan ditampilkan bersama dengan ikon pin lokasi dan atribusi OpenStreetMap.

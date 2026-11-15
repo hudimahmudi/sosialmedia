@@ -314,3 +314,4 @@ export default function PublicProfilePage({
     </main>
   );
 }
+// Fungsi PublicProfilePage digunakan untuk menampilkan profil publik anggota dan daftar postingan yang dapat dilihat oleh komunitas. Halaman ini memuat detail profil dan postingan dari backend, serta menyediakan fitur untuk menyukai, menyimpan, mengedit, dan menghapus postingan dan komentar. Pengguna juga dapat beralih antara tab "Postingan" dan "Tersimpan" jika melihat profil mereka sendiri.

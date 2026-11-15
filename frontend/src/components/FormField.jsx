@@ -23,3 +23,4 @@ export default function FormField({
     </label>
   );
 }
+// pada page ini menampilkan label dan input yang konsisten untuk formulir aplikasi. Properti seperti `label`, `value`, `onChange`, `type`, `placeholder`, `required`, dan `minLength` dapat disesuaikan sesuai kebutuhan. Input akan menampilkan gaya yang seragam dengan fokus dan efek transisi.

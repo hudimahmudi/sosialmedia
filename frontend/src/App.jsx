@@ -174,3 +174,4 @@ export default function App() {
     </div>
   );
 }
+// App.jsx mengelola sesi pengguna, navigasi halaman, dan menampilkan halaman utama aplikasi. Ini mencakup autentikasi, notifikasi, dan rute untuk feed, profil publik, pengeditan profil, dan pengaturan keamanan.

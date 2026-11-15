@@ -126,3 +126,4 @@ export default function AuthPage({ initialPage, notice, noticeType = "success", 
     </main>
   );
 }
+// pada page ini mengatur form daftar dan masuk dengan validasi sebelum request dikirim. Pengguna dapat beralih antara mode login dan registrasi tanpa memuat ulang halaman. Jika terjadi kesalahan saat mengirim kredensial ke backend, pesan kesalahan akan ditampilkan. Setelah berhasil masuk atau mendaftar, pengguna akan diarahkan ke halaman utama aplikasi.

@@ -84,3 +84,4 @@ export default function SecurityPage({ onNotice }) {
     </main>
   );
 }
+// Fungsi SecurityPage menyediakan halaman untuk mengubah password akun pengguna. Pengguna dapat memasukkan password lama, password baru, dan konfirmasi password baru. Setelah mengisi formulir, pengguna dapat menekan tombol "Ubah password" untuk mengirim permintaan ke backend. Jika berhasil, formulir akan direset dan pesan sukses akan ditampilkan. Jika terjadi kesalahan, pesan kesalahan akan ditampilkan melalui fungsi `onNotice`.

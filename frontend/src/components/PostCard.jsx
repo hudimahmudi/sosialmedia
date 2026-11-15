@@ -534,3 +534,4 @@ export default function PostCard({
     </article>
   );
 }
+// pada page ini menampilkan post, komentar, dan menu tindakan untuk pemilik post. Pengguna dapat menyukai, mengomentari, menyimpan, mengedit, dan menghapus post. Komentar dapat memiliki balasan bersarang, dan pengguna dapat menyukai, mengedit, dan menghapus komentar mereka sendiri. Formulir komentar dan balasan mendukung penambahan gambar dan pencarian lokasi perkiraan secara otomatis.

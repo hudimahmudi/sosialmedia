@@ -96,3 +96,4 @@ export default function ProfilePage({ user, onUserChange, onNotice }) {
     </main>
   );
 }
+// pada page ini menyediakan formulir untuk mengubah profil dan password akun. Pengguna dapat memperbarui nama, bio, dan foto profil mereka. Setelah mengisi formulir, pengguna dapat menyimpan perubahan dengan menekan tombol "Simpan profil". Jika terjadi kesalahan saat menyimpan, pesan kesalahan akan ditampilkan melalui fungsi `onNotice`.

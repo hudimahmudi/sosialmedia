@@ -273,3 +273,4 @@ export default function FeedPage({ user, savedOnly = false, onNotice, onViewProf
     </main>
   );
 }
+// pada page ini mengelola pembuatan post dan interaksi feed dengan API. Pengguna dapat membuat post dengan teks, gambar, dan lokasi. Postingan terbaru ditampilkan di feed, dan pengguna dapat menyukai, menyimpan, mengedit, atau menghapus postingan mereka sendiri. Komentar juga dapat ditambahkan, disukai, diedit, atau dihapus. Semua interaksi ini diperbarui secara real-time melalui permintaan ke backend.

@@ -79,3 +79,5 @@ export default function ConfirmDialog({
     </div>
   );
 }
+
+// pada page ini menampilkan dialog konfirmasi bergaya aplikasi sebelum aksi penting dijalankan. Dialog ini dapat disesuaikan dengan judul, pesan, label tombol konfirmasi dan batal, serta opsi untuk menandai aksi sebagai berbahaya. Dialog juga menangani fokus tombol dan penutupan dengan tombol Escape atau klik di luar dialog.

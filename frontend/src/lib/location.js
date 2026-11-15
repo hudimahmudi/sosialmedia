@@ -8,6 +8,7 @@ export async function reverseGeocode(latitude, longitude) {
   });
   return result.location;
 }
+// Fungsi reverseGeocode digunakan untuk meminta nama tempat berdasarkan koordinat lintang dan bujur yang diberikan. Fungsi ini mengirimkan permintaan POST ke endpoint "/location/reverse" di backend dengan menyertakan koordinat dalam format JSON. Hasil dari respons akan berisi nama tempat yang sesuai dengan koordinat tersebut.
 
 // Mengambil lokasi perkiraan setelah tindakan pengguna dan mengubahnya menjadi nama tempat.
 export function getCurrentLocationName() {
@@ -39,3 +40,4 @@ export function getCurrentLocationName() {
     );
   });
 }
+// Fungsi getCurrentLocationName digunakan untuk mengambil lokasi perkiraan pengguna melalui API Geolocation browser. Jika browser tidak mendukung fitur ini, fungsi akan menolak dengan pesan kesalahan. Jika berhasil mendapatkan koordinat, fungsi akan memanggil reverseGeocode untuk mengubah koordinat menjadi nama tempat. Jika terjadi kesalahan saat mendapatkan lokasi, fungsi akan menolak dengan pesan kesalahan yang sesuai berdasarkan kode kesalahan yang diterima dari API Geolocation.

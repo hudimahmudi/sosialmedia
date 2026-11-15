@@ -22,3 +22,5 @@ export default function Avatar({ user, size = "h-11 w-11" }) {
     </div>
   );
 }
+
+// pada page ini menampilkan foto profil pengguna jika tersedia, atau menampilkan inisial nama pengguna sebagai avatar pengganti. Ukuran avatar dapat disesuaikan melalui properti `size`.
